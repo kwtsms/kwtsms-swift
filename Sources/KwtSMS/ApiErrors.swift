@@ -32,6 +32,10 @@ public let apiErrors: [String: String] = [
     "ERR031": "Message rejected: bad language detected.",
     "ERR032": "Message rejected: spam detected.",
     "ERR033": "No active coverage found. Contact kwtSMS support.",
+    // 2026-12-08 14:27 +03: ERR034-ERR036 added from the API documentation (#sec-errors), #2172.
+    "ERR034": "Your IP is a banned proxy or VPN. Send from a normal connection.",
+    "ERR035": "Daily international SMS limit reached.",
+    "ERR036": "Emoji are not supported.",
     "ERR_INVALID_INPUT": "One or more phone numbers are invalid. See details above.",
 ]
 

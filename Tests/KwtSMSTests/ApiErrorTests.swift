@@ -29,7 +29,7 @@ final class ApiErrorTests: XCTestCase {
             "ERR008", "ERR009", "ERR010", "ERR011", "ERR012", "ERR013",
             "ERR019", "ERR020", "ERR021", "ERR022", "ERR023", "ERR024",
             "ERR025", "ERR026", "ERR027", "ERR028", "ERR029", "ERR030",
-            "ERR031", "ERR032", "ERR033", "ERR_INVALID_INPUT"
+            "ERR031", "ERR032", "ERR033", "ERR034", "ERR035", "ERR036", "ERR_INVALID_INPUT" // 2026-12-08 14:27 +03: #2172
         ]
         for code in knownCodes {
             let response: [String: Any] = ["result": "ERROR", "code": code, "description": "Test"]
@@ -82,9 +82,9 @@ final class ApiErrorTests: XCTestCase {
 
     // MARK: - apiErrors constant
 
-    func testApiErrorsHas29Entries() {
-        // 33 error codes: ERR001-ERR013 (13), ERR019-ERR033 (15), ERR_INVALID_INPUT (1) = 29
-        XCTAssertEqual(apiErrors.count, 29)
+    func testApiErrorsHas32Entries() {
+        // 2026-12-08 14:27 +03: ERR034-ERR036 added (#2172). ERR001-ERR013 (13), ERR019-ERR036 (18), ERR_INVALID_INPUT (1) = 32
+        XCTAssertEqual(apiErrors.count, 32)
     }
 
     func testERR003MentionsCredentials() {
