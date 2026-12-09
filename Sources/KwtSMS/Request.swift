@@ -64,7 +64,20 @@ func apiRequest(
     let isOK = (json["result"] as? String) == "OK"
     writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: responseBody, ok: isOK, errorMessage: nil)
 
-    return json
+    return preferExactCredits(json) // 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
+}
+
+/// Sets each plain credit key to its *-exact value when that is a number; the *-exact keys stay.
+/// Answers without *-exact keys are returned unchanged.
+/// 2026-12-09 15:38 +03: prefer *-exact credit fields (#2172)
+func preferExactCredits(_ json: [String: Any]) -> [String: Any] {
+    var out = json
+    for key in ["available", "purchased", "points-charged", "balance-after"] {
+        if let exact = json[key + "-exact"], exact is Double || exact is Int {
+            out[key] = exact
+        }
+    }
+    return out
 }
 
 /// Build the POST request with the JSON and User-Agent headers.

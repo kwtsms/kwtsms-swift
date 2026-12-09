@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Credit values keep decimals: `SendResult.pointsCharged` is `Double?` (was `Int?`), `BulkSendResult.pointsCharged` is `Double` (was `Int`).
+- Credit values use the exact decimal values when the API sends them.
 
 ### Fixed
 - Bug fixes.
