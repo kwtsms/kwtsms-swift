@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Error codes ERR034, ERR035, ERR036.
+- Error codes ERR034, ERR035, ERR036, ERR037 (HTTPS required).
 
 ### Changed
 - Credit values keep decimals: `SendResult.pointsCharged` is `Double?` (was `Int?`), `BulkSendResult.pointsCharged` is `Double` (was `Int`).
