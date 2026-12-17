@@ -14,7 +14,7 @@ public struct SendResult: Sendable {
     public let result: String
     public let msgId: String?
     public let numbers: Int?
-    public let pointsCharged: Double? // 2026-12-03 21:58 +03: Int? -> Double?, keep decimal credits (#2172)
+    public let pointsCharged: Double? // Int? -> Double?, keep decimal credits
     public let balanceAfter: Double?
     public let unixTimestamp: Int?
     public let code: String?
@@ -29,7 +29,7 @@ public struct BulkSendResult: Sendable {
     public let bulk: Bool
     public let batches: Int
     public let numbers: Int
-    public let pointsCharged: Double // 2026-12-03 21:58 +03: Int -> Double, keep decimal credits (#2172)
+    public let pointsCharged: Double // Int -> Double, keep decimal credits
     public let balanceAfter: Double?
     public let msgIds: [String]
     public let errors: [BatchError]
@@ -100,7 +100,7 @@ public struct DeliveryReportResult: Sendable {
 
 // MARK: - KwtSMS Client
 
-// 2026-11-05 09:25 +03: DocC sample number replaced by placeholder 965XXXXXXXX (old one is a real person). int-testnumber
+// DocC sample number replaced by placeholder 965XXXXXXXX (old one is a real person).
 /// kwtSMS API client for sending SMS messages from Swift.
 ///
 /// Thread-safe: uses `actor` isolation for internal mutable state.
@@ -119,11 +119,11 @@ public actor KwtSMS {
     private let logFile: String
 
     /// Library version, sent in the User-Agent. The release workflow fails when it differs from the tag.
-    // 2026-11-05 14:22 +03: added so kwtSMS can count accounts per integration (#939).
+    // added so kwtSMS can count accounts per integration.
     public static let version = "0.4.0"
 
     /// The User-Agent this client sends: "[app token ]kwtsms-swift/<version>".
-    // 2026-11-05 14:22 +03: added for per-integration counts (#939).
+    // added for per-integration counts.
     public nonisolated let userAgent: String
 
     private var _cachedBalance: Double?
@@ -142,10 +142,10 @@ public actor KwtSMS {
     ///   - password: Your kwtSMS API password.
     ///   - senderId: Sender ID to use. Defaults to "KWT-SMS" (testing only).
     ///   - testMode: If true, messages are queued but not delivered; their credits are held until
-    ///     you delete them from the Sending Queue (2026-10-22 15:37 +03: corrected, test sends are not free).
+    ///     you delete them from the Sending Queue (test sends are not free).
     ///   - logFile: Path to JSONL log file. Empty string disables logging.
     ///   - appName: Product token of the calling app or plugin, e.g. "kwtsms-wordpress/3.5.2", sent before
-    ///     the library token in the User-Agent (2026-11-05 14:22 +03: added, #939).
+    ///     the library token in the User-Agent.
     public init(
         username: String,
         password: String,
@@ -165,7 +165,7 @@ public actor KwtSMS {
     /// Build the User-Agent from an optional app token. The token is caller input, so control characters
     /// (CR/LF would split the header) and non-ASCII characters are removed, whitespace runs become '-',
     /// leading and trailing '-' are trimmed, and it is cut to 64 bytes. Empty gives the library token only.
-    // 2026-11-05 14:22 +03: added for per-integration counts (#939).
+    // added for per-integration counts.
     public static func buildUserAgent(appName: String = "") -> String {
         var kept = ""
         for scalar in appName.unicodeScalars {
@@ -583,7 +583,7 @@ public actor KwtSMS {
                     result: "OK",
                     msgId: response["msg-id"] as? String,
                     numbers: asInt(response["numbers"]),
-                    pointsCharged: asDouble(response["points-charged"]), // 2026-12-03 21:58 +03: asInt -> asDouble (#2172)
+                    pointsCharged: asDouble(response["points-charged"]), // asInt -> asDouble
                     balanceAfter: balanceAfter,
                     unixTimestamp: asInt(response["unix-timestamp"]),
                     code: nil, description: nil, action: nil,
@@ -667,7 +667,7 @@ public actor KwtSMS {
         var allMsgIds: [String] = []
         var allErrors: [BatchError] = []
         var totalNumbers = 0
-        var totalPoints = 0.0 // 2026-12-03 21:58 +03: Double, keep decimal credits (#2172)
+        var totalPoints = 0.0 // Double, keep decimal credits
         var lastBalance: Double?
 
         for (index, batch) in batches.enumerated() {
@@ -681,7 +681,7 @@ public actor KwtSMS {
             if result.result == "OK" {
                 if let msgId = result.msgId { allMsgIds.append(msgId) }
                 totalNumbers += result.numbers ?? 0
-                totalPoints += result.pointsCharged ?? 0 // 2026-12-03 21:58 +03: Double (#2172)
+                totalPoints += result.pointsCharged ?? 0 // Double
                 lastBalance = result.balanceAfter ?? lastBalance
             } else {
                 allErrors.append(BatchError(
@@ -719,7 +719,7 @@ public actor KwtSMS {
 
 // MARK: - Helpers
 
-// 2026-12-03 21:58 +03: internal (was private) so the unit test can call it (#2172)
+// internal (was private) so the unit test can call it
 func asDouble(_ value: Any?) -> Double? {
     if let d = value as? Double { return d }
     if let i = value as? Int { return Double(i) }

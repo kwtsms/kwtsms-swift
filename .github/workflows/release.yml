@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # 2026-11-05 14:22 +03: KwtSMS.version is sent in the User-Agent, so it must equal the tag (no v prefix) (#939).
+      # KwtSMS.version is sent in the User-Agent, so it must equal the tag (no v prefix).
       - name: Check KwtSMS.version matches the tag
         run: |
           v=$(grep -oE 'static let version = "[^"]+"' Sources/KwtSMS/KwtSMS.swift | cut -d'"' -f2)

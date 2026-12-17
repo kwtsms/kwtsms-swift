@@ -191,7 +191,7 @@ public func validatePhoneFormat(_ normalized: String) -> (valid: Bool, error: St
 
 // MARK: - Normalization
 
-// 2026-11-05 09:25 +03: DocC sample number replaced by placeholder 965XXXXXXXX (old one is a real person). int-testnumber
+// DocC sample number replaced by placeholder 965XXXXXXXX (old one is a real person).
 /// Normalize a phone number to kwtSMS-accepted format (digits only, international format).
 ///
 /// Converts Arabic-Indic and Extended Arabic-Indic (Persian) digits to Latin,

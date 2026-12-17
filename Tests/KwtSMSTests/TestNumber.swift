@@ -1,6 +1,4 @@
 // FILE:      Tests/KwtSMSTests/TestNumber.swift
-// CREATED:   2026-11-05 09:23 +03
-// TASK:      int-testnumber
 // AUTHOR:    M Alhassoun
 // WHAT:      Shared test helper: the test phone number and its format variants.
 // WHY:       Tests must not hardcode a phone number. The number comes from the
