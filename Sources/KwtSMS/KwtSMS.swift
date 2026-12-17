@@ -120,7 +120,7 @@ public actor KwtSMS {
 
     /// Library version, sent in the User-Agent. The release workflow fails when it differs from the tag.
     // added so kwtSMS can count accounts per integration.
-    public static let version = "0.4.0"
+    public static let version = "0.5.0"
 
     /// The User-Agent this client sends: "[app token ]kwtsms-swift/<version>".
     // added for per-integration counts.

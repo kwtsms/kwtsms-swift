@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
 ### Added
 - Error codes ERR034, ERR035, ERR036, ERR037 (HTTPS required).
 
