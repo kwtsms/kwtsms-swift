@@ -115,7 +115,7 @@ public actor KwtSMS {
     private let username: String
     private let password: String
     private let senderId: String
-    private let testMode: Bool
+    nonisolated let testMode: Bool  // internal (was private) so unit tests can read the parsed env value
     private let logFile: String
 
     /// Library version, sent in the User-Agent. The release workflow fails when it differs from the tag.
@@ -209,7 +209,9 @@ public actor KwtSMS {
         let senderId = resolve("KWTSMS_SENDER_ID", fallback: "KWT-SMS")
         let testModeStr = resolve("KWTSMS_TEST_MODE", fallback: "0")
         let logFile = resolve("KWTSMS_LOG_FILE", fallback: "kwtsms.log")
-        let testMode = testModeStr == "1" || testModeStr.lowercased() == "true"
+        // Same values as the other kwtSMS libraries: 1, true, yes, on, any case.
+        let testMode = ["1", "true", "yes", "on"].contains(
+            testModeStr.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
 
         return KwtSMS(
             username: username,

@@ -278,7 +278,7 @@ let result = await sms.send(
 export KWTSMS_USERNAME=swift_username
 export KWTSMS_PASSWORD=swift_password
 export KWTSMS_SENDER_ID=YOUR-SENDER    # optional, defaults to KWT-SMS
-export KWTSMS_TEST_MODE=0              # optional; 1 or true (any case) = test mode; any other value or unset = live
+export KWTSMS_TEST_MODE=0              # optional; 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
 export KWTSMS_LOG_FILE=kwtsms.log      # optional, empty string disables logging
 ```
 
