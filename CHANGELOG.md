@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Added
+- Error codes ERR034, ERR035, ERR036, ERR037 (HTTPS required).
+
+### Changed
+- Breaking: credit values keep decimals: `SendResult.pointsCharged` is `Double?` (was `Int?`), `BulkSendResult.pointsCharged` is `Double` (was `Int`).
+- Credit values use the exact decimal values when the API sends them.
+- KWTSMS_TEST_MODE accepts 1, true, yes or on, in any case, like the other kwtSMS libraries.
+
 ### Fixed
-- Decimal credit values (for example 1.5) in `points-charged` are now kept instead of truncated. `SendResult.pointsCharged` changed from `Int?` to `Double?` and `BulkSendResult.pointsCharged` from `Int` to `Double`; update code that assigns them to an Int.
+- Bug fixes.
 
 ## [0.4.0] - 2026-11-06
 

@@ -1,6 +1,4 @@
 // FILE:      Tests/KwtSMSTests/UserAgentTests.swift
-// CREATED:   2026-11-05 14:22 +03
-// TASK:      #939 (int-measure-signups)
 // AUTHOR:    M Alhassoun
 // WHAT:      Unit tests for the User-Agent the client sends.
 // WHY:       kwtSMS counts accounts per integration from the User-Agent; it must be

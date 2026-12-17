@@ -5,12 +5,12 @@ import XCTest
 ///
 /// These tests require SWIFT_USERNAME and SWIFT_PASSWORD environment variables.
 /// All sends use test_mode=true so no messages are delivered; their credits are held until you
-/// delete them from the Sending Queue. 2026-10-22 15:37 +03: corrected, test sends are not free.
+/// delete them from the Sending Queue. Test sends are not free.
 ///
 /// Run: SWIFT_USERNAME=user SWIFT_PASSWORD=pass KWTSMS_TEST_NUMBER=965XXXXXXXX swift test --filter IntegrationTests
 ///
-/// 2026-11-05 09:24 +03: sends go only to KWTSMS_TEST_NUMBER via TestNumber (tests that need it
-/// skip when unset); the hardcoded sample number belonged to a real person. Task: int-testnumber.
+/// sends go only to KWTSMS_TEST_NUMBER via TestNumber (tests that need it
+/// skip when unset); the hardcoded sample number belonged to a real person..
 final class IntegrationTests: XCTestCase {
 
     private var sms: KwtSMS!
@@ -50,7 +50,7 @@ final class IntegrationTests: XCTestCase {
         XCTAssertTrue(result.balance! >= 0)
     }
 
-    // 2026-11-07 00:03 +03: wrong-credential test mocked; live failed logins trip the security log (task neg-auth-tests).
+    // wrong-credential test mocked; live failed logins trip the security log.
     // testVerifyWithWrongCredentials removed: ERR003 handling is covered offline in ApiErrorTests.swift
     // (testEnrichesKnownErrorCode, testERR003MentionsCredentials).
 
@@ -170,7 +170,7 @@ final class IntegrationTests: XCTestCase {
         // Expect ERROR with ERR026 (country not activated) or similar
         XCTAssertEqual(result.result, "ERROR")
         if let code = result.code {
-            // 2026-11-06 12:16 +03: ERR_INVALID_INPUT added: this sample has 8 digits after +252 (Somali mobiles have 9),
+            // ERR_INVALID_INPUT added: this sample has 8 digits after +252 (Somali mobiles have 9),
             // so the client now rejects it locally before any API call. Found in the 0.4.0 release check.
             XCTAssertTrue(["ERR006", "ERR025", "ERR026", "ERR_INVALID_INPUT"].contains(code),
                 "Expected country/number error, got \(code): \(result.description ?? "")")

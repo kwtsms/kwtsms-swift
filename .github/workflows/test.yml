@@ -21,8 +21,8 @@ jobs:
       - name: Build
         run: swift build -v
       - name: Run unit tests
-        # 2026-11-05 09:26 +03: phone tests read the test number from this secret and skip when unset. int-testnumber
+        # phone tests read the test number from this secret and skip when unset.
         env:
           KWTSMS_TEST_NUMBER: ${{ secrets.KWTSMS_TEST_NUMBER }}
-        # 2026-11-05 14:22 +03: UserAgentTests added (offline), #939.
+        # UserAgentTests added (offline).
         run: swift test --filter "PhoneTests|MessageTests|ApiErrorTests|UserAgentTests" -v

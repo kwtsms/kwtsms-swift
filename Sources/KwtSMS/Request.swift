@@ -18,7 +18,7 @@ private let requestTimeout: TimeInterval = 15
 ///   - endpoint: The API endpoint name (e.g. "send", "balance").
 ///   - payload: The request body as a dictionary.
 ///   - logFile: Path to the JSONL log file. Empty string disables logging.
-///   - userAgent: User-Agent header (2026-11-05 14:22 +03: added, #939).
+///   - userAgent: User-Agent header.
 /// - Returns: Parsed JSON response as a dictionary.
 /// - Throws: `KwtSMSError.networkError` or `KwtSMSError.invalidResponse`.
 func apiRequest(
@@ -64,12 +64,25 @@ func apiRequest(
     let isOK = (json["result"] as? String) == "OK"
     writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: responseBody, ok: isOK, errorMessage: nil)
 
-    return json
+    return preferExactCredits(json) // prefer *-exact credit fields
+}
+
+/// Sets each plain credit key to its *-exact value when that is a number; the *-exact keys stay.
+/// Answers without *-exact keys are returned unchanged.
+/// prefer *-exact credit fields
+func preferExactCredits(_ json: [String: Any]) -> [String: Any] {
+    var out = json
+    for key in ["available", "purchased", "points-charged", "balance-after"] {
+        if let exact = json[key + "-exact"], exact is Double || exact is Int {
+            out[key] = exact
+        }
+    }
+    return out
 }
 
 /// Build the POST request with the JSON and User-Agent headers.
-/// 2026-11-05 14:22 +03: split out so a unit test can check the User-Agent header; it is set on the URLRequest
-/// because Linux URLSession may ignore a User-Agent on the session configuration (#939).
+/// split out so a unit test can check the User-Agent header; it is set on the URLRequest
+/// because Linux URLSession may ignore a User-Agent on the session configuration.
 func makeAPIRequest(url: URL, userAgent: String) -> URLRequest {
     var request = URLRequest(url: url)
     request.httpMethod = "POST"

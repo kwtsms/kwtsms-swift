@@ -1,9 +1,9 @@
 import XCTest
 @testable import KwtSMS
 
-// 2026-11-05 09:24 +03: Kuwait number literals replaced by TestNumber (KWTSMS_TEST_NUMBER,
+// Kuwait number literals replaced by TestNumber (KWTSMS_TEST_NUMBER,
 // skipped when unset); asserts use TestNumber.assertSame so values are never printed.
-// Why: the old sample number belongs to a real person. Task: int-testnumber.
+// Why: the old sample number belongs to a real person..
 final class PhoneTests: XCTestCase {
 
     // MARK: - normalizePhone()
