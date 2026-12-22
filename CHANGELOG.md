@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-10
+
+### Added
+- `UNKNOWN_OUTCOME` result code for a send that may have reached kwtSMS but got no clear answer. Such a send is never retried automatically.
+- Optional `clientRef` on `send()`, so that the same send is not made twice by one client instance. It works with up to 200 numbers per call; with more, nothing is sent and the result is `ERR_INVALID_INPUT`.
+
 ## [0.5.1] - 2026-12-24
 
 ### Changed

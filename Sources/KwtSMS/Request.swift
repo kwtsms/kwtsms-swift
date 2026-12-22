@@ -4,10 +4,45 @@ import FoundationNetworking
 #endif
 
 /// Base URL for all kwtSMS API endpoints.
-private let baseURL = "https://www.kwtsms.com/API/"
+let defaultBaseURL = "https://www.kwtsms.com/API/"
 
 /// Default timeout for API requests (15 seconds).
-private let requestTimeout: TimeInterval = 15
+let requestTimeout: TimeInterval = 15
+
+let unknownOutcomeAction = "The message may have been accepted. Check the Sending Queue or message "
+    + "reports in your kwtSMS account before you send it again."
+
+/// A send failed after the request may have reached kwtSMS; it may have been accepted.
+/// Not a KwtSMSError case, so that exhaustive switches in callers keep compiling.
+struct UnknownOutcomeError: LocalizedError {
+    let reason: String
+    var errorDescription: String? { reason }
+}
+
+// URL errors that can only happen before the request is written. A timeout is not one:
+// URLSession uses the same code for a connect and a read timeout.
+private let notSentCodes: Set<URLError.Code> = [
+    .badURL, .unsupportedURL, .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost,
+    .notConnectedToInternet, .internationalRoamingOff, .dataNotAllowed,
+    .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+    .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
+    .clientCertificateRejected, .clientCertificateRequired,
+]
+
+/// True when the request cannot have reached the server.
+func failedBeforeSending(_ error: Error) -> Bool {
+    guard let urlError = error as? URLError else { return false }
+    if notSentCodes.contains(urlError.code) { return true }
+    #if canImport(FoundationNetworking)
+    // Linux reports TLS failures as "unknown"; these libcurl messages only come from the handshake.
+    if urlError.code == .unknown {
+        let text = urlError.localizedDescription
+        return ["SSL certificate problem", "SSL_connect", "SSL: no alternative certificate"]
+            .contains { text.contains($0) }
+    }
+    #endif
+    return false
+}
 
 /// Perform a POST request to a kwtSMS API endpoint.
 ///
@@ -25,8 +60,11 @@ func apiRequest(
     endpoint: String,
     payload: [String: Any],
     logFile: String = "",
-    userAgent: String = KwtSMS.buildUserAgent()
+    userAgent: String = KwtSMS.buildUserAgent(),
+    baseURL: String = defaultBaseURL,
+    timeout: TimeInterval = requestTimeout
 ) async throws -> [String: Any] {
+    let isSend = endpoint == "send"
     let urlString = baseURL + endpoint + "/"
     guard let url = URL(string: urlString) else {
         throw KwtSMSError.networkError("Invalid URL: \(urlString)")
@@ -41,19 +79,34 @@ func apiRequest(
         throw KwtSMSError.networkError("Failed to serialize request: \(error.localizedDescription)")
     }
     request.httpBody = jsonData
+    request.timeoutInterval = timeout
+
+    // A send gets its own session: a reused connection that drops can be retried
+    // silently by the HTTP stack, which would send the message twice.
+    let session = isSend ? URLSession(configuration: .ephemeral) : URLSession.shared
+    defer { if isSend { session.finishTasksAndInvalidate() } }
 
     let data: Data
+    let status: Int
     do {
-        data = try await performRequest(request)
-    } catch let error as URLError where error.code == .timedOut {
-        writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: "", ok: false, errorMessage: "Request timed out after \(Int(requestTimeout))s")
-        throw KwtSMSError.networkError("Request timed out after \(Int(requestTimeout)) seconds")
+        (data, status) = try await performRequest(request, session: session)
     } catch {
-        writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: "", ok: false, errorMessage: error.localizedDescription)
-        throw KwtSMSError.networkError(error.localizedDescription)
+        let urlError = error as? URLError
+        let timedOut = urlError?.code == .timedOut
+        let message = timedOut ? "Request timed out after \(Int(timeout)) seconds" : error.localizedDescription
+        writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: "", ok: false, errorMessage: message)
+        if isSend && !failedBeforeSending(error) {
+            throw UnknownOutcomeError(reason: message)
+        }
+        throw KwtSMSError.networkError(message)
     }
 
     let responseBody = String(data: data, encoding: .utf8) ?? ""
+
+    if isSend, let reason = unclearSendReply(status: status, data: data) {
+        writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: responseBody, ok: false, errorMessage: reason)
+        throw UnknownOutcomeError(reason: reason)
+    }
 
     // Parse JSON response (read body even for 4xx/5xx, kwtSMS returns JSON in error bodies)
     guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -65,6 +118,17 @@ func apiRequest(
     writeLog(logFile: logFile, endpoint: endpoint, request: payload, responseBody: responseBody, ok: isOK, errorMessage: nil)
 
     return preferExactCredits(json) // prefer *-exact credit fields
+}
+
+/// Nil when the reply to a send is a clear answer, else the reason it is not.
+private func unclearSendReply(status: Int, data: Data) -> String? {
+    if data.isEmpty { return "HTTP \(status): empty response body" }
+    guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let result = json["result"] as? String else {
+        return "HTTP \(status): no readable result in the reply"
+    }
+    let apiError = result == "ERROR" && (json["code"] as? String ?? "").hasPrefix("ERR")
+    return status >= 500 && !apiError ? "HTTP \(status): server error" : nil
 }
 
 /// Sets each plain credit key to its *-exact value when that is a number; the *-exact keys stay.
@@ -97,21 +161,21 @@ func makeAPIRequest(url: URL, userAgent: String) -> URLRequest {
 ///
 /// On Apple platforms, URLSession.data(for:) is available natively.
 /// On Linux (FoundationNetworking), we bridge the callback-based API to async.
-private func performRequest(_ request: URLRequest) async throws -> Data {
+private func performRequest(_ request: URLRequest, session: URLSession) async throws -> (Data, Int) {
     #if canImport(FoundationNetworking)
     return try await withCheckedThrowingContinuation { continuation in
-        URLSession.shared.dataTask(with: request) { data, _, error in
+        session.dataTask(with: request) { data, response, error in
             if let error = error {
                 continuation.resume(throwing: error)
             } else if let data = data {
-                continuation.resume(returning: data)
+                continuation.resume(returning: (data, (response as? HTTPURLResponse)?.statusCode ?? 0))
             } else {
                 continuation.resume(throwing: KwtSMSError.networkError("No data received"))
             }
         }.resume()
     }
     #else
-    let result: (Data, URLResponse) = try await URLSession.shared.data(for: request)
-    return result.0
+    let result: (Data, URLResponse) = try await session.data(for: request)
+    return (result.0, (result.1 as? HTTPURLResponse)?.statusCode ?? 0)
     #endif
 }

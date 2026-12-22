@@ -21,6 +21,10 @@ public struct SendResult: Sendable {
     public let description: String?
     public let action: String?
     public let invalid: [InvalidEntry]
+    /// True when this is the stored OK result of an earlier send with the same `clientRef`.
+    public internal(set) var alreadySent: Bool = false
+    /// Set together with `alreadySent`.
+    public internal(set) var note: String? = nil
 }
 
 /// Result from a bulk `send()` call (>200 numbers, auto-batched).
@@ -36,6 +40,7 @@ public struct BulkSendResult: Sendable {
     public let invalid: [InvalidEntry]
     public let code: String?
     public let description: String?
+    public internal(set) var action: String? = nil
 }
 
 /// Error from a single batch within a bulk send.
@@ -43,6 +48,7 @@ public struct BatchError: Sendable {
     public let batch: Int
     public let code: String
     public let description: String
+    public internal(set) var action: String? = nil
 }
 
 /// Result from the `validate()` method.
@@ -120,7 +126,7 @@ public actor KwtSMS {
 
     /// Library version, sent in the User-Agent. The release workflow fails when it differs from the tag.
     // added so kwtSMS can count accounts per integration.
-    public static let version = "0.5.1"
+    public static let version = "0.6.0"
 
     /// The User-Agent this client sends: "[app token ]kwtsms-swift/<version>".
     // added for per-integration counts.
@@ -128,6 +134,22 @@ public actor KwtSMS {
 
     private var _cachedBalance: Double?
     private var _cachedPurchased: Double?
+
+    private static let clientRefMaxLength = 128
+    private static let clientRefMaxEntries = 1000
+
+    // Client reference memory: a nil value means the first send is still running. Never sent to the API.
+    private var refs: [String: SendResult?] = [:]
+    private var refOrder: [String] = []
+
+    // Changed only by the tests, which point the client at a local server.
+    var baseURL = defaultBaseURL
+    var timeout = requestTimeout
+
+    func useServer(_ url: String, timeout: TimeInterval = requestTimeout) {
+        baseURL = url
+        self.timeout = timeout
+    }
 
     /// The last known balance from a `verify()` or successful `send()` call.
     public var cachedBalance: Double? { _cachedBalance }
@@ -315,6 +337,28 @@ public actor KwtSMS {
     /// - Returns: A `BulkSendResult` with per-batch tracking.
     public func sendBulk(mobiles: [String], message: String, sender: String? = nil) async -> BulkSendResult {
         return await sendBulkInternal(mobiles, message: message, sender: sender)
+    }
+
+    // MARK: - send() with a client reference
+
+    /// Send an SMS with a client reference, so the same send is not made twice.
+    ///
+    /// - Parameters:
+    ///   - mobile: A single phone number or comma-separated list.
+    ///   - message: The SMS message text.
+    ///   - sender: Optional sender ID override.
+    ///   - clientRef: Your reference, max 128 characters. With more than 200 numbers the call returns
+    ///     `ERR_INVALID_INPUT` and sends nothing. A repeat after an
+    ///     OK or `UNKNOWN_OUTCOME` result returns that result and sends nothing. Kept in this instance only,
+    ///     last 1000 references, never sent to the API. Nil means no reference.
+    public func send(mobile: String, message: String, sender: String? = nil, clientRef: String?) async -> SendResult {
+        let phones = mobile.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        return await sendToPhones(phones, message: message, sender: sender, clientRef: clientRef)
+    }
+
+    /// Send an SMS to an array of phone numbers with a client reference.
+    public func send(mobiles: [String], message: String, sender: String? = nil, clientRef: String?) async -> SendResult {
+        return await sendToPhones(mobiles, message: message, sender: sender, clientRef: clientRef)
     }
 
     // MARK: - validate()
@@ -505,7 +549,16 @@ public actor KwtSMS {
 
     // MARK: - Private send helpers
 
-    private func sendToPhones(_ phones: [String], message: String, sender: String?) async -> SendResult {
+    private func sendToPhones(_ phones: [String], message: String, sender: String?, clientRef: String? = nil) async -> SendResult {
+        if let ref = clientRef, ref.isEmpty || ref.unicodeScalars.count > KwtSMS.clientRefMaxLength {
+            return SendResult(
+                result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
+                balanceAfter: nil, unixTimestamp: nil, code: "ERR_INVALID_INPUT",
+                description: "clientRef must be 1 to \(KwtSMS.clientRefMaxLength) characters. Nothing was sent.",
+                action: apiErrors["ERR_INVALID_INPUT"], invalid: []
+            )
+        }
+
         // Clean message
         let cleaned = cleanMessage(message)
         if cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -542,6 +595,15 @@ public actor KwtSMS {
             )
         }
 
+        if clientRef != nil && validNumbers.count > 200 {
+            return SendResult(
+                result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
+                balanceAfter: nil, unixTimestamp: nil, code: "ERR_INVALID_INPUT",
+                description: "clientRef can be used with at most 200 numbers per call. Nothing was sent.",
+                action: apiErrors["ERR_INVALID_INPUT"], invalid: invalid
+            )
+        }
+
         // If >200 numbers, delegate to bulk send and return a summary as SendResult
         if validNumbers.count > 200 {
             let bulk = await sendBulkInternal(phones, message: message, sender: sender)
@@ -549,12 +611,57 @@ public actor KwtSMS {
                 result: bulk.result, msgId: bulk.msgIds.first, numbers: bulk.numbers,
                 pointsCharged: bulk.pointsCharged, balanceAfter: bulk.balanceAfter,
                 unixTimestamp: nil, code: bulk.code, description: bulk.description,
-                action: nil, invalid: bulk.invalid
+                action: bulk.action,
+                invalid: bulk.invalid
             )
         }
 
         // Single batch send
-        return await sendSingleBatch(validNumbers, message: cleaned, sender: sender, invalid: invalid)
+        guard let ref = clientRef else {
+            return await sendSingleBatch(validNumbers, message: cleaned, sender: sender, invalid: invalid)
+        }
+        // No suspension point between the check and the claim, so the actor makes this atomic.
+        if let early = refBegin(ref) { return early }
+        let result = await sendSingleBatch(validNumbers, message: cleaned, sender: sender, invalid: [])
+        refEnd(ref, result)
+        return result.with(invalid: invalid)
+    }
+
+    // Claims a reference. Returns a result to hand back (nothing is sent), or nil to go ahead.
+    private func refBegin(_ ref: String) -> SendResult? {
+        guard let entry = refs[ref] else {
+            refs.updateValue(nil, forKey: ref)
+            refOrder.append(ref)
+            while refOrder.count > KwtSMS.clientRefMaxEntries {
+                refs.removeValue(forKey: refOrder.removeFirst())
+            }
+            return nil
+        }
+        guard var stored = entry else {
+            return SendResult(
+                result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
+                balanceAfter: nil, unixTimestamp: nil, code: "SEND_IN_PROGRESS",
+                description: "A send with this clientRef is still running. Nothing was sent.",
+                action: "Wait for the first send to finish before you use this clientRef again.",
+                invalid: []
+            )
+        }
+        if stored.result == "OK" {
+            stored.alreadySent = true
+            stored.note = "Already sent with this clientRef. Nothing was sent again."
+        }
+        return stored
+    }
+
+    // Keeps an OK or unknown result for the reference; forgets it after any other error.
+    private func refEnd(_ ref: String, _ result: SendResult) {
+        guard refs[ref] != nil else { return }
+        if result.result == "OK" || result.code == "UNKNOWN_OUTCOME" {
+            refs.updateValue(result, forKey: ref)
+        } else {
+            refs.removeValue(forKey: ref)
+            refOrder.removeAll { $0 == ref }
+        }
     }
 
     private func sendSingleBatch(
@@ -571,7 +678,8 @@ public actor KwtSMS {
         payload["test"] = testMode ? "1" : "0"
 
         do {
-            let response = try await apiRequest(endpoint: "send", payload: payload, logFile: logFile, userAgent: userAgent)
+            let response = try await apiRequest(endpoint: "send", payload: payload, logFile: logFile, userAgent: userAgent,
+                                                baseURL: baseURL, timeout: timeout)
             let result = response["result"] as? String ?? ""
 
             if result == "OK" {
@@ -610,10 +718,11 @@ public actor KwtSMS {
                 )
             }
         } catch {
+            let unknown = error is UnknownOutcomeError
             return SendResult(
                 result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
-                balanceAfter: nil, unixTimestamp: nil, code: nil,
-                description: error.localizedDescription, action: nil,
+                balanceAfter: nil, unixTimestamp: nil, code: unknown ? "UNKNOWN_OUTCOME" : nil,
+                description: error.localizedDescription, action: unknown ? unknownOutcomeAction : nil,
                 invalid: invalid
             )
         }
@@ -687,7 +796,8 @@ public actor KwtSMS {
                 allErrors.append(BatchError(
                     batch: index + 1,
                     code: result.code ?? "UNKNOWN",
-                    description: result.description ?? "Unknown error"
+                    description: result.description ?? "Unknown error",
+                    action: result.action
                 ))
             }
         }
@@ -701,6 +811,10 @@ public actor KwtSMS {
             overallResult = "PARTIAL"
         }
 
+        let lost = allErrors.first { $0.code == "UNKNOWN_OUTCOME" }
+        // With nothing accepted, a lost batch must not read as a plain failure.
+        let top = overallResult == "ERROR" ? lost ?? allErrors.first : allErrors.first
+
         return BulkSendResult(
             result: overallResult,
             bulk: true,
@@ -711,13 +825,25 @@ public actor KwtSMS {
             msgIds: allMsgIds,
             errors: allErrors,
             invalid: invalid,
-            code: allErrors.first?.code,
-            description: allErrors.first?.description
+            code: top?.code,
+            description: top?.description,
+            action: lost == nil ? nil : unknownOutcomeAction
         )
     }
 }
 
 // MARK: - Helpers
+
+extension SendResult {
+    func with(invalid: [InvalidEntry]) -> SendResult {
+        SendResult(
+            result: result, msgId: msgId, numbers: numbers, pointsCharged: pointsCharged,
+            balanceAfter: balanceAfter, unixTimestamp: unixTimestamp, code: code,
+            description: description, action: action, invalid: invalid,
+            alreadySent: alreadySent, note: note
+        )
+    }
+}
 
 // internal (was private) so the unit test can call it
 func asDouble(_ value: Any?) -> Double? {
