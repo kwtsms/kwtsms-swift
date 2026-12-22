@@ -386,8 +386,8 @@ Before going live, confirm:
 ### Logging OTP codes
 
 ```bash
-# Wrong -- OTP codes will appear in kwtsms.log
-KWTSMS_LOG_FILE=kwtsms.log
+# Wrong -- OTP codes will appear in the log file
+KWTSMS_LOG_FILE=/var/log/myapp/sms.log
 
 # Correct -- disable logging for OTP use cases
 KWTSMS_LOG_FILE=
