@@ -160,13 +160,33 @@ private func isControlChar(_ v: UInt32) -> Bool {
     return false
 }
 
+/// Removes HTML tags in one pass.
+/// "<" opens a tag before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+/// Checked at every ">" on the text kept so far, so removing one tag cannot leave another.
 private func stripHTMLTags(_ text: String) -> String {
-    // A tag is "<" before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
-    // No tag can start after the last ">" (keeps the search linear).
-    guard let lastClose = text.unicodeScalars.lastIndex(of: ">"),
-          let regex = try? NSRegularExpression(pattern: "<(?=[A-Za-z!?]|/[A-Za-z])[^>]*>", options: []) else {
-        return text
+    func isLetter(_ s: UnicodeScalar) -> Bool {
+        return (s >= "A" && s <= "Z") || (s >= "a" && s <= "z")
     }
-    let range = NSRange(text.startIndex..<text.unicodeScalars.index(after: lastClose), in: text)
-    return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
+    var out: [UnicodeScalar] = []
+    var start = -1 // position in out of the first open tag
+    for c in text.unicodeScalars {
+        if c == ">" && start >= 0 {
+            out.removeLast(out.count - start)
+            start = -1
+            continue
+        }
+        out.append(c)
+        let n = out.count
+        if start >= 0 || n < 2 {
+            continue
+        }
+        if (isLetter(c) || c == "!" || c == "?") && out[n - 2] == "<" {
+            start = n - 2
+        } else if isLetter(c) && n > 2 && out[n - 2] == "/" && out[n - 3] == "<" {
+            start = n - 3
+        }
+    }
+    var result = String.UnicodeScalarView()
+    result.append(contentsOf: out)
+    return String(result)
 }

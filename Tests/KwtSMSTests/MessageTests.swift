@@ -200,6 +200,9 @@ final class MessageTests: XCTestCase {
         }
         XCTAssertEqual(cleanMessage("<b>x</b>"), "x")
         XCTAssertEqual(cleanMessage("a<br/>b<!-- c -->"), "ab")
+        XCTAssertEqual(cleanMessage("<<x>a href=http://e.example>"), "")
+        XCTAssertEqual(cleanMessage("<\u{200B}b>hi"), "hi")
+        XCTAssertEqual(cleanMessage("</<b>b>q"), "q")
     }
 
     func testEmojiLineEndingsAndHiddenMarks() {
