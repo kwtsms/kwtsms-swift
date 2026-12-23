@@ -119,6 +119,24 @@ final class UnknownOutcomeTests: XCTestCase {
         XCTAssertEqual(result.action, "Use a new reference for each new message.", label, line: line)
     }
 
+    func testRepliesThatAreNoVerdict() async {
+        let cases: [(Int, String)] = [
+            (300, "{\"result\":\"ERROR\",\"code\":\"ERR010\",\"description\":\"x\"}"),
+            (307, "{\"result\":\"ERROR\",\"code\":\"ERR010\",\"description\":\"x\"}"),
+            (307, "{\"result\":\"OK\",\"msg-id\":\"m1\",\"numbers\":1,\"points-charged\":1,\"balance-after\":9}"),
+            (200, "{\"result\":null,\"code\":\"ERR010\"}"),
+            (500, "{\"result\":null,\"code\":\"ERR010\"}"),
+            (200, "{\"result\":null}"),
+            (500, "{\"result\":\"OK\",\"msg-id\":\"m1\",\"numbers\":1,\"points-charged\":1,\"balance-after\":9}"),
+            (503, "{\"result\":\"ERROR\",\"code\":\"X1\"}"),
+        ]
+        for (status, body) in cases {
+            let server = Server { _ in .http(status, body) }
+            let sms = await client(server.url)
+            assertUnknown(await sms.send(mobile: number, message: "Hello"), "\(status) \(body)")
+        }
+    }
+
     func testRedirectDoesNotPostTheSendAgain() async {
         for status in [302, 307, 308] {
             let server = Server { $0 == 1 ? .redirect(status) : .http(200, Self.ok) }

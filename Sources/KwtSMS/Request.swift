@@ -130,7 +130,7 @@ private func unclearSendReply(status: Int, data: Data) -> String? {
         return "HTTP \(status): no readable result in the reply"
     }
     let apiError = result == "ERROR" && (json["code"] as? String ?? "").hasPrefix("ERR")
-    if (300..<400).contains(status) && !apiError { return "HTTP \(status): redirect not followed" }
+    if (300..<400).contains(status) { return "HTTP \(status): redirect not followed" }
     return status >= 500 && !apiError ? "HTTP \(status): server error" : nil
 }
 
