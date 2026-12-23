@@ -83,7 +83,9 @@ func apiRequest(
 
     // A send gets its own session: a reused connection that drops can be retried
     // silently by the HTTP stack, which would send the message twice.
-    let session = isSend ? URLSession(configuration: .ephemeral) : URLSession.shared
+    let session = isSend
+        ? URLSession(configuration: .ephemeral, delegate: NoRedirect(), delegateQueue: nil)
+        : URLSession.shared
     defer { if isSend { session.finishTasksAndInvalidate() } }
 
     let data: Data
@@ -128,7 +130,16 @@ private func unclearSendReply(status: Int, data: Data) -> String? {
         return "HTTP \(status): no readable result in the reply"
     }
     let apiError = result == "ERROR" && (json["code"] as? String ?? "").hasPrefix("ERR")
+    if (300..<400).contains(status) && !apiError { return "HTTP \(status): redirect not followed" }
     return status >= 500 && !apiError ? "HTTP \(status): server error" : nil
+}
+
+/// A followed 307 or 308 would POST the message a second time.
+private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
 }
 
 /// Sets each plain credit key to its *-exact value when that is a number; the *-exact keys stay.

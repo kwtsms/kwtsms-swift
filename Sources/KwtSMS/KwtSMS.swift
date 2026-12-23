@@ -25,6 +25,8 @@ public struct SendResult: Sendable {
     public internal(set) var alreadySent: Bool = false
     /// Set together with `alreadySent`.
     public internal(set) var note: String? = nil
+    /// Failed batches of a send to more than 200 numbers (batch 1 is the first 200); empty otherwise.
+    public internal(set) var errors: [BatchError] = []
 }
 
 /// Result from a bulk `send()` call (>200 numbers, auto-batched).
@@ -138,8 +140,21 @@ public actor KwtSMS {
     private static let clientRefMaxLength = 128
     private static let clientRefMaxEntries = 1000
 
-    // Client reference memory: a nil value means the first send is still running. Never sent to the API.
-    private var refs: [String: SendResult?] = [:]
+    // What a reference was used for. Bytes, because String equality also matches other encodings.
+    private struct RefContent: Equatable {
+        let numbers: [String]
+        let message: [UInt8]
+        let sender: [UInt8]
+        let test: Bool
+    }
+
+    private struct RefEntry {
+        let content: RefContent
+        var result: SendResult? // nil while the first send is still running
+    }
+
+    // Client reference memory. Never sent to the API.
+    private var refs: [String: RefEntry] = [:]
     private var refOrder: [String] = []
 
     // Changed only by the tests, which point the client at a local server.
@@ -612,7 +627,8 @@ public actor KwtSMS {
                 pointsCharged: bulk.pointsCharged, balanceAfter: bulk.balanceAfter,
                 unixTimestamp: nil, code: bulk.code, description: bulk.description,
                 action: bulk.action,
-                invalid: bulk.invalid
+                invalid: bulk.invalid,
+                errors: bulk.errors
             )
         }
 
@@ -621,23 +637,41 @@ public actor KwtSMS {
             return await sendSingleBatch(validNumbers, message: cleaned, sender: sender, invalid: invalid)
         }
         // No suspension point between the check and the claim, so the actor makes this atomic.
-        if let early = refBegin(ref) { return early }
+        let content = RefContent(
+            numbers: validNumbers.sorted(), message: Array(cleaned.utf8),
+            sender: Array((sender ?? senderId).utf8), test: testMode)
+        if let early = refBegin(ref, content) { return early }
         let result = await sendSingleBatch(validNumbers, message: cleaned, sender: sender, invalid: [])
         refEnd(ref, result)
         return result.with(invalid: invalid)
     }
 
     // Claims a reference. Returns a result to hand back (nothing is sent), or nil to go ahead.
-    private func refBegin(_ ref: String) -> SendResult? {
+    private func refBegin(_ ref: String, _ content: RefContent) -> SendResult? {
         guard let entry = refs[ref] else {
-            refs.updateValue(nil, forKey: ref)
+            refs[ref] = RefEntry(content: content, result: nil)
             refOrder.append(ref)
-            while refOrder.count > KwtSMS.clientRefMaxEntries {
-                refs.removeValue(forKey: refOrder.removeFirst())
+            // Drop the oldest finished ones; a running send keeps its reference.
+            var index = 0
+            while refOrder.count > KwtSMS.clientRefMaxEntries && index < refOrder.count {
+                if refs[refOrder[index]]?.result == nil {
+                    index += 1
+                } else {
+                    refs.removeValue(forKey: refOrder.remove(at: index))
+                }
             }
             return nil
         }
-        guard var stored = entry else {
+        if entry.content != content {
+            return SendResult(
+                result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
+                balanceAfter: nil, unixTimestamp: nil, code: "REFERENCE_REUSED",
+                description: "This client reference was already used for a different message.",
+                action: "Use a new reference for each new message.",
+                invalid: []
+            )
+        }
+        guard var stored = entry.result else {
             return SendResult(
                 result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
                 balanceAfter: nil, unixTimestamp: nil, code: "SEND_IN_PROGRESS",
@@ -657,7 +691,7 @@ public actor KwtSMS {
     private func refEnd(_ ref: String, _ result: SendResult) {
         guard refs[ref] != nil else { return }
         if result.result == "OK" || result.code == "UNKNOWN_OUTCOME" {
-            refs.updateValue(result, forKey: ref)
+            refs[ref]?.result = result
         } else {
             refs.removeValue(forKey: ref)
             refOrder.removeAll { $0 == ref }

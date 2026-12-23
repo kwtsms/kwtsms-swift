@@ -13,6 +13,7 @@ private enum Reply {
     case close
     case reset
     case silent
+    case redirect(Int)
 }
 
 /// Minimal HTTP server: reads one request at a time and answers as told.
@@ -71,6 +72,10 @@ private final class Server: @unchecked Sendable {
                     + "Content-Length: \(body.utf8.count)\r\n\r\n\(body)"
                 _ = text.withCString { send(client, $0, strlen($0), 0) }
                 continue
+            case .redirect(let status):
+                let text = "HTTP/1.1 \(status) X\r\nLocation: http://127.0.0.1:\(port)/API/again/\r\nContent-Length: 0\r\n\r\n"
+                _ = text.withCString { send(client, $0, strlen($0), 0) }
+                continue
             case .close:
                 break
             case .reset:
@@ -107,6 +112,90 @@ private final class Server: @unchecked Sendable {
 }
 
 final class UnknownOutcomeTests: XCTestCase {
+
+    private func assertReused(_ result: SendResult, _ label: String, line: UInt = #line) {
+        XCTAssertEqual(result.code, "REFERENCE_REUSED", label, line: line)
+        XCTAssertEqual(result.description, "This client reference was already used for a different message.", label, line: line)
+        XCTAssertEqual(result.action, "Use a new reference for each new message.", label, line: line)
+    }
+
+    func testRedirectDoesNotPostTheSendAgain() async {
+        for status in [302, 307, 308] {
+            let server = Server { $0 == 1 ? .redirect(status) : .http(200, Self.ok) }
+            let sms = await client(server.url)
+            assertUnknown(await sms.send(mobile: number, message: "Hello"), "\(status)")
+            XCTAssertEqual(server.requests, 1, "\(status)")
+        }
+    }
+
+    func testFinishedReferenceWithOtherContentIsRefused() async {
+        let server = Server { $0 == 1 ? .http(200, Self.ok) : .close }
+        let sms = await client(server.url)
+        _ = await sms.send(mobile: number, message: "Hello", clientRef: "a")
+        assertReused(await sms.send(mobile: number, message: "Another code", clientRef: "a"), "message")
+        assertReused(await sms.send(mobile: "99900000002", message: "Hello", clientRef: "a"), "number")
+        assertReused(await sms.send(mobile: number, message: "Hello", sender: "OTHER", clientRef: "a"), "sender")
+        // The refusals left the first result in place.
+        let again = await sms.send(mobile: number, message: "Hello", clientRef: "a")
+        XCTAssertTrue(again.alreadySent)
+        XCTAssertEqual(server.requests, 1)
+
+        // The same holds for a reference with an unknown outcome.
+        assertUnknown(await sms.send(mobile: number, message: "Hello", clientRef: "b"))
+        assertReused(await sms.send(mobile: number, message: "Another code", clientRef: "b"), "unknown")
+        XCTAssertEqual(server.requests, 2)
+    }
+
+    func testNumberOrderAndDuplicatesAreTheSameContent() async {
+        let server = Server { _ in .http(200, Self.ok) }
+        let sms = await client(server.url)
+        _ = await sms.send(mobiles: [number, "99900000002"], message: "Hello", clientRef: "a")
+        let again = await sms.send(mobiles: ["99900000002", "+" + number, "99900000002"], message: "Hello", clientRef: "a")
+        XCTAssertTrue(again.alreadySent)
+        assertReused(await sms.send(mobiles: [number], message: "Hello", clientRef: "a"), "fewer numbers")
+        XCTAssertEqual(server.requests, 1)
+    }
+
+    func testRunningReferenceIsComparedAndNeverDropped() async {
+        let release = DispatchSemaphore(value: 0)
+        let server = Server {
+            if $0 == 1 { release.wait() }
+            return .http(200, Self.ok)
+        }
+        let sms = await client(server.url, timeout: 120)
+        let phone = number
+        let first = Task { await sms.send(mobile: phone, message: "Hello", clientRef: "a") }
+        while server.requests == 0 { try? await Task.sleep(nanoseconds: 10_000_000) }
+
+        assertReused(await sms.send(mobile: number, message: "Another code", clientRef: "a"), "running")
+        for i in 0..<1000 { _ = await sms.send(mobile: number, message: "Hello", clientRef: "\(i)") }
+        let second = await sms.send(mobile: number, message: "Hello", clientRef: "a")
+        XCTAssertEqual(second.code, "SEND_IN_PROGRESS")
+        // The oldest finished reference made room instead.
+        let oldest = await sms.send(mobile: number, message: "Hello", clientRef: "0")
+        XCTAssertFalse(oldest.alreadySent)
+
+        release.signal()
+        let done = await first.value
+        XCTAssertEqual(done.result, "OK")
+    }
+
+    func testSendOfManyNumbersListsTheFailedBatches() async {
+        let server = Server {
+            switch $0 {
+            case 2: return .close
+            case 3: return .http(200, #"{"result":"ERROR","code":"ERR010","description":"zero"}"#)
+            default: return .http(200, Self.ok)
+            }
+        }
+        let sms = await client(server.url)
+        let numbers = (1...450).map { String(format: "999%08d", $0) }
+        let result = await sms.send(mobiles: numbers, message: "Hello")
+        XCTAssertEqual(result.result, "PARTIAL")
+        XCTAssertEqual(result.errors.map { $0.batch }, [2, 3])
+        XCTAssertEqual(result.errors.map { $0.code }, ["UNKNOWN_OUTCOME", "ERR010"])
+    }
+
 
     // Country code 999 is unassigned, so this can never be a real number.
     private let number = "99900000001"
