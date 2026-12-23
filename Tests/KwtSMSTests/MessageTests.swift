@@ -70,7 +70,8 @@ final class MessageTests: XCTestCase {
     }
 
     func testStripsVariationSelectors() {
-        XCTAssertEqual(cleanMessage("Star: \u{2B50}\u{FE0F}"), "Star: \u{2B50}")
+        XCTAssertEqual(cleanMessage("Star: \u{2B50}\u{FE0F}"), "Star: ")
+        XCTAssertEqual(cleanMessage("Arrow: \u{2192}\u{FE0F}"), "Arrow: \u{2192}")
     }
 
     func testStripsDingbats() {
@@ -189,5 +190,31 @@ final class MessageTests: XCTestCase {
 
     func testEmptyString() {
         XCTAssertEqual(cleanMessage(""), "")
+    }
+
+    // MARK: - Comparison signs, tags, line endings, hidden marks
+
+    func testKeepsComparisonSignsAndStripsTags() {
+        for text in ["1 < 2", "1<2", "price <5 KD", "a < b > c", "x <> y", "5 <6 and 7> 3"] {
+            XCTAssertEqual(cleanMessage(text), text)
+        }
+        XCTAssertEqual(cleanMessage("<b>x</b>"), "x")
+        XCTAssertEqual(cleanMessage("a<br/>b<!-- c -->"), "ab")
+    }
+
+    func testEmojiLineEndingsAndHiddenMarks() {
+        XCTAssertEqual(cleanMessage("\u{231A}\u{23F0}\u{2B50}\u{2B55}\u{2B1B}\u{25FD}"), "")
+        XCTAssertEqual(cleanMessage("a\r\nb\rc"), "a\nb\nc")
+        XCTAssertEqual(cleanMessage("a\u{061C}b\u{180E}c\u{0085}d\u{200E}e"), "abcde")
+    }
+
+    func testDigitsOfOtherScripts() {
+        XCTAssertEqual(normalizePhone("0000"), "")
+        XCTAssertEqual(normalizePhone("9655000\u{096B}000"), "9655000000")
+        for raw in [String(repeating: "\u{096F}", count: 8), "9655000000\u{0966}", "\u{FF19}\u{FF16}\u{FF15}50000000"] {
+            let result = validatePhoneInput(raw)
+            XCTAssertFalse(result.valid)
+            XCTAssertTrue(result.error?.contains("not supported") ?? false)
+        }
     }
 }

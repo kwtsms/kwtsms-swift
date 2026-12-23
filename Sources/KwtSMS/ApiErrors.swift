@@ -10,11 +10,11 @@ public let apiErrors: [String: String] = [
     // ERR006/ERR025 example number is now the placeholder 965XXXXXXXX, the old sample belongs to a real person.
     "ERR006": "No valid phone numbers. Make sure each number includes the country code (e.g., 965XXXXXXXX for Kuwait, not XXXXXXXX).",
     "ERR007": "Too many numbers in a single request (maximum 200). Split into smaller batches.",
-    "ERR008": "This sender ID is banned. Use a different sender ID registered on your kwtSMS account.",
+    "ERR008": "This sender ID is banned or not found. Sender IDs are case sensitive (\"Kuwait\" is not the same as \"KUWAIT\"). Check your registered sender IDs at kwtsms.com.",
     "ERR009": "Message is empty. Provide a non-empty message text.",
     "ERR010": "Account balance is zero. Recharge credits at kwtsms.com.",
     "ERR011": "Insufficient balance for this send. Buy more credits at kwtsms.com.",
-    "ERR012": "Message is too long (over 6 SMS pages). Shorten your message.",
+    "ERR012": "Message is too long (over 7 SMS pages). Shorten your message.",
     "ERR013": "Send queue is full (1000 messages). Wait a moment and try again.",
     "ERR019": "No delivery reports found for this message.",
     "ERR020": "Message ID does not exist. Make sure you saved the msg-id from the send response.",
