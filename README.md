@@ -28,7 +28,7 @@ Zero dependencies. Async/await. Thread-safe. Works on iOS, macOS, tvOS, watchOS,
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.5.0")
+    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.5.1")
 ]
 ```
 
@@ -279,7 +279,7 @@ export KWTSMS_USERNAME=swift_username
 export KWTSMS_PASSWORD=swift_password
 export KWTSMS_SENDER_ID=YOUR-SENDER    # optional, defaults to KWT-SMS
 export KWTSMS_TEST_MODE=0              # optional; 1, true, yes or on (any case, spaces ignored) = test mode; any other value or unset = live
-export KWTSMS_LOG_FILE=kwtsms.log      # optional, empty string disables logging
+export KWTSMS_LOG_FILE=                # optional full path; empty (default) = no log file
 ```
 
 ```swift

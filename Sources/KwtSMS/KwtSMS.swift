@@ -120,7 +120,7 @@ public actor KwtSMS {
 
     /// Library version, sent in the User-Agent. The release workflow fails when it differs from the tag.
     // added so kwtSMS can count accounts per integration.
-    public static let version = "0.5.0"
+    public static let version = "0.5.1"
 
     /// The User-Agent this client sends: "[app token ]kwtsms-swift/<version>".
     // added for per-integration counts.
@@ -151,7 +151,7 @@ public actor KwtSMS {
         password: String,
         senderId: String = "KWT-SMS",
         testMode: Bool = false,
-        logFile: String = "kwtsms.log",
+        logFile: String = "",
         appName: String = ""
     ) {
         self.userAgent = KwtSMS.buildUserAgent(appName: appName)
@@ -208,7 +208,7 @@ public actor KwtSMS {
         let password = resolve("KWTSMS_PASSWORD")
         let senderId = resolve("KWTSMS_SENDER_ID", fallback: "KWT-SMS")
         let testModeStr = resolve("KWTSMS_TEST_MODE", fallback: "0")
-        let logFile = resolve("KWTSMS_LOG_FILE", fallback: "kwtsms.log")
+        let logFile = resolve("KWTSMS_LOG_FILE", fallback: "")
         // Same values as the other kwtSMS libraries: 1, true, yes, on, any case.
         let testMode = ["1", "true", "yes", "on"].contains(
             testModeStr.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
