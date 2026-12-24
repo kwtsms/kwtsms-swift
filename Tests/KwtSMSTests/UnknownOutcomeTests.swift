@@ -260,7 +260,7 @@ final class UnknownOutcomeTests: XCTestCase {
     private static let ok = #"{"result":"OK","msg-id":"abc","numbers":1,"points-charged":1,"balance-after":9}"#
 
     private func client(_ url: String, timeout: TimeInterval = 10) async -> KwtSMS {
-        let sms = KwtSMS(username: "swift_username", password: "swift_password", testMode: true, logFile: "")
+        let sms = KwtSMS(username: "swift_username", password: "dummy", testMode: true, logFile: "")
         await sms.useServer(url, timeout: timeout)
         return sms
     }
