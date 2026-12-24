@@ -18,8 +18,21 @@ public func cleanMessage(_ text: String) -> String {
     var result = ""
     result.reserveCapacity(text.count)
 
+    var previousWasCR = false
     for scalar in text.unicodeScalars {
         let v = scalar.value
+
+        // CRLF and lone CR become LF
+        if v == 0x000D {
+            result.unicodeScalars.append("\n")
+            previousWasCR = true
+            continue
+        }
+        let followsCR = previousWasCR
+        previousWasCR = false
+        if v == 0x000A && followsCR {
+            continue
+        }
 
         // 1. Convert Arabic-Indic digits U+0660..U+0669 → 0..9
         if v >= 0x0660 && v <= 0x0669 {
@@ -65,6 +78,10 @@ public func cleanMessage(_ text: String) -> String {
 // MARK: - Private helpers
 
 private func isEmoji(_ v: UInt32) -> Bool {
+    // Watch and hourglass, media buttons and clocks, squares, star, circle
+    if (v >= 0x231A && v <= 0x231B) || (v >= 0x23E9 && v <= 0x23FA) { return true }
+    if (v >= 0x25FD && v <= 0x25FE) || (v >= 0x2B1B && v <= 0x2B1C) { return true }
+    if v == 0x2B50 || v == 0x2B55 { return true }
     // Mahjong, domino tiles
     if v >= 0x1F000 && v <= 0x1F02F { return true }
     // Playing cards
@@ -120,6 +137,8 @@ private func isDirectionalFormatting(_ v: UInt32) -> Bool {
     switch v {
     case 0x200E: return true  // Left-to-right mark
     case 0x200F: return true  // Right-to-left mark
+    case 0x061C: return true  // Arabic letter mark
+    case 0x180E: return true  // Mongolian vowel separator
     default: break
     }
     // LRE, RLE, PDF, LRO, RLO
@@ -141,10 +160,33 @@ private func isControlChar(_ v: UInt32) -> Bool {
     return false
 }
 
+/// Removes HTML tags in one pass.
+/// "<" opens a tag before a letter, "/" + letter, "!" or "?", so "1 < 2" is kept.
+/// Checked at every ">" on the text kept so far, so removing one tag cannot leave another.
 private func stripHTMLTags(_ text: String) -> String {
-    guard let regex = try? NSRegularExpression(pattern: "<[^>]*>", options: []) else {
-        return text
+    func isLetter(_ s: UnicodeScalar) -> Bool {
+        return (s >= "A" && s <= "Z") || (s >= "a" && s <= "z")
     }
-    let range = NSRange(text.startIndex..., in: text)
-    return regex.stringByReplacingMatches(in: text, options: [], range: range, withTemplate: "")
+    var out: [UnicodeScalar] = []
+    var start = -1 // position in out of the first open tag
+    for c in text.unicodeScalars {
+        if c == ">" && start >= 0 {
+            out.removeLast(out.count - start)
+            start = -1
+            continue
+        }
+        out.append(c)
+        let n = out.count
+        if start >= 0 || n < 2 {
+            continue
+        }
+        if (isLetter(c) || c == "!" || c == "?") && out[n - 2] == "<" {
+            start = n - 2
+        } else if isLetter(c) && n > 2 && out[n - 2] == "/" && out[n - 3] == "<" {
+            start = n - 3
+        }
+    }
+    var result = String.UnicodeScalarView()
+    result.append(contentsOf: out)
+    return String(result)
 }

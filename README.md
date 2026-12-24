@@ -22,13 +22,13 @@ Zero dependencies. Async/await. Thread-safe. Works on iOS, macOS, tvOS, watchOS,
 1. Open your project in Xcode.
 2. File > Add Package Dependencies.
 3. Enter: `https://github.com/kwtsms/kwtsms-swift.git`
-4. Select version `0.2.0` or later.
+4. Select version `0.6.0` or later.
 
 ### Swift Package Manager (Package.swift)
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.5.1")
+    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.6.0")
 ]
 ```
 
@@ -117,6 +117,19 @@ if result.result == "OK" {
 ```swift
 let result = await sms.sendBulk(mobiles: largeNumberArray, message: "Campaign message")
 print("Batches: \(result.batches), Sent: \(result.numbers)")
+```
+
+### Unknown outcome and client reference
+
+- If a send may have reached kwtSMS but the answer was lost (read timeout, connection reset, a redirect, 5xx or non-JSON reply), the result has `code == "UNKNOWN_OUTCOME"`. Check the Sending Queue or message reports in your account before you send again. It is never retried automatically. An error with no `code` whose description starts with `Network error:` means the request never reached kwtSMS. A timeout while connecting is also reported as `UNKNOWN_OUTCOME`, because the system does not tell it apart from a read timeout.
+- In a bulk send the next batch still goes out, and the lost batch is listed in `errors` with `UNKNOWN_OUTCOME`. If no batch was accepted and at least one was lost, the result `code` is `UNKNOWN_OUTCOME` too. `send()` with more than 200 numbers lists the failed and unknown batches in `errors` as well (batch 1 is the first 200 of your valid numbers after duplicates are removed). Do not send the accepted batches again.
+- Optional `clientRef` (max 128 characters, at most 200 numbers per call, otherwise `ERR_INVALID_INPUT` and nothing is sent; kept in this `KwtSMS` instance only, never sent to the API): the same reference after an OK or unknown result returns that result and sends nothing; while the first send is running it returns `SEND_IN_PROGRESS`. An API error or network error does not keep the reference. The same reference with other numbers, message, sender ID or test mode returns `REFERENCE_REUSED` and nothing is sent, also while the first send is running (the order of the numbers and duplicates do not count): use a new reference for each new message. Only the last 1000 references are remembered; the oldest finished ones are dropped, and one whose send is still running is always kept.
+
+```swift
+let result = await sms.send(mobile: "965XXXXXXXX", message: "Your OTP is: 123456", clientRef: "order-1042-otp")
+if result.code == "UNKNOWN_OUTCOME" {
+    print(result.action ?? "")  // check the account before you send again
+}
 ```
 
 ### validate()
@@ -222,7 +235,7 @@ personal or customer data. Pass your own product token as `appName` to put it in
 ```swift
 let sms = KwtSMS(username: "swift_username", password: "swift_password", senderId: "MY-SENDER",
                  appName: "my-shop/2.1.0")
-// User-Agent: my-shop/2.1.0 kwtsms-swift/0.3.0
+// User-Agent: my-shop/2.1.0 kwtsms-swift/0.6.0
 ```
 
 ## Error Handling
@@ -238,7 +251,9 @@ if result.result == "ERROR" {
 }
 ```
 
-All 33 kwtSMS error codes are mapped. Access the full table via `apiErrors`:
+A send to numbers that do not accept SMS from kwtSMS returns code `ERR038`. When only some are blocked the result is `OK` and `result.blockedNumbers` lists them (empty when none).
+
+All 34 kwtSMS error codes are mapped. Access the full table via `apiErrors`:
 
 ```swift
 for (code, action) in apiErrors {
@@ -402,8 +417,8 @@ Swift packages are published via git tags on GitHub.
    ```
 3. Tag a release:
    ```bash
-   git tag 0.3.0
-   git push origin 0.3.0
+   git tag 0.6.0
+   git push origin 0.6.0
    ```
 4. Users add in Xcode: File > Add Package Dependencies > enter `https://github.com/kwtsms/kwtsms-swift.git`.
 
