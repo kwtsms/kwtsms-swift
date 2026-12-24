@@ -27,6 +27,8 @@ public struct SendResult: Sendable {
     public internal(set) var note: String? = nil
     /// Failed batches of a send to more than 200 numbers (batch 1 is the first 200); empty otherwise.
     public internal(set) var errors: [BatchError] = []
+    /// Numbers that got no SMS and cost nothing because their owner blocked them; empty when none.
+    public internal(set) var blockedNumbers: [String] = []
 }
 
 /// Result from a bulk `send()` call (>200 numbers, auto-batched).
@@ -43,6 +45,8 @@ public struct BulkSendResult: Sendable {
     public let code: String?
     public let description: String?
     public internal(set) var action: String? = nil
+    /// Numbers of all batches that got no SMS because their owner blocked them; empty when none.
+    public internal(set) var blockedNumbers: [String] = []
 }
 
 /// Error from a single batch within a bulk send.
@@ -628,7 +632,8 @@ public actor KwtSMS {
                 unixTimestamp: nil, code: bulk.code, description: bulk.description,
                 action: bulk.action,
                 invalid: bulk.invalid,
-                errors: bulk.errors
+                errors: bulk.errors,
+                blockedNumbers: bulk.blockedNumbers
             )
         }
 
@@ -729,7 +734,8 @@ public actor KwtSMS {
                     balanceAfter: balanceAfter,
                     unixTimestamp: asInt(response["unix-timestamp"]),
                     code: nil, description: nil, action: nil,
-                    invalid: invalid
+                    invalid: invalid,
+                    blockedNumbers: response["blocked-numbers"] as? [String] ?? []
                 )
             } else {
                 let enriched = enrichError(response)
@@ -810,6 +816,7 @@ public actor KwtSMS {
         var allMsgIds: [String] = []
         var allErrors: [BatchError] = []
         var totalNumbers = 0
+        var blockedNumbers: [String] = []
         var totalPoints = 0.0 // Double, keep decimal credits
         var lastBalance: Double?
 
@@ -824,6 +831,7 @@ public actor KwtSMS {
             if result.result == "OK" {
                 if let msgId = result.msgId { allMsgIds.append(msgId) }
                 totalNumbers += result.numbers ?? 0
+                blockedNumbers += result.blockedNumbers
                 totalPoints += result.pointsCharged ?? 0 // Double
                 lastBalance = result.balanceAfter ?? lastBalance
             } else {
@@ -861,7 +869,8 @@ public actor KwtSMS {
             invalid: invalid,
             code: top?.code,
             description: top?.description,
-            action: lost == nil ? nil : unknownOutcomeAction
+            action: lost == nil ? nil : unknownOutcomeAction,
+            blockedNumbers: blockedNumbers
         )
     }
 }
@@ -874,7 +883,7 @@ extension SendResult {
             result: result, msgId: msgId, numbers: numbers, pointsCharged: pointsCharged,
             balanceAfter: balanceAfter, unixTimestamp: unixTimestamp, code: code,
             description: description, action: action, invalid: invalid,
-            alreadySent: alreadySent, note: note
+            alreadySent: alreadySent, note: note, blockedNumbers: blockedNumbers
         )
     }
 }

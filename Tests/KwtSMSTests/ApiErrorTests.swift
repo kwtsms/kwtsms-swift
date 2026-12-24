@@ -29,7 +29,7 @@ final class ApiErrorTests: XCTestCase {
             "ERR008", "ERR009", "ERR010", "ERR011", "ERR012", "ERR013",
             "ERR019", "ERR020", "ERR021", "ERR022", "ERR023", "ERR024",
             "ERR025", "ERR026", "ERR027", "ERR028", "ERR029", "ERR030",
-            "ERR031", "ERR032", "ERR033", "ERR034", "ERR035", "ERR036", "ERR037", "ERR_INVALID_INPUT"
+            "ERR031", "ERR032", "ERR033", "ERR034", "ERR035", "ERR036", "ERR037", "ERR038", "ERR_INVALID_INPUT"
         ]
         for code in knownCodes {
             let response: [String: Any] = ["result": "ERROR", "code": code, "description": "Test"]
@@ -82,10 +82,12 @@ final class ApiErrorTests: XCTestCase {
 
     // MARK: - apiErrors constant
 
-    func testApiErrorsHas32Entries() {
+    func testApiErrorsHas34Entries() {
         // ERR034-ERR036 added. ERR001-ERR013 (13), ERR019-ERR036 (18), ERR_INVALID_INPUT (1) = 32
         // ERR037 added, 32 -> 33
-        XCTAssertEqual(apiErrors.count, 33)
+        // ERR038 added, 33 -> 34
+        XCTAssertEqual(apiErrors.count, 34)
+        XCTAssertEqual(apiErrors["ERR038"], "The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.")
     }
 
     func testERR003MentionsCredentials() {

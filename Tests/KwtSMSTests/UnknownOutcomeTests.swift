@@ -215,6 +215,46 @@ final class UnknownOutcomeTests: XCTestCase {
     }
 
 
+    func testErr038IsFinalAndFreesTheClientRef() async {
+        let server = Server { $0 == 1 ? .http(406, #"{"result":"ERROR","code":"ERR038","description":"blocked"}"#) : .http(200, Self.ok) }
+        let sms = await client(server.url)
+        let result = await sms.send(mobile: number, message: "Hello", clientRef: "a")
+        XCTAssertEqual(result.result, "ERROR")
+        XCTAssertEqual(result.code, "ERR038")
+        XCTAssertEqual(result.description, "blocked")
+        XCTAssertEqual(result.action, apiErrors["ERR038"])
+        XCTAssertEqual(server.requests, 1)
+        let again = await sms.send(mobile: number, message: "Hello", clientRef: "a")
+        XCTAssertEqual(again.result, "OK")
+        XCTAssertEqual(server.requests, 2)
+    }
+
+    func testBlockedNumbersAreReadAlsoOnARepeatedRef() async {
+        let body = #"{"result":"OK","msg-id":"abc","numbers":1,"blocked-numbers":["99900000002"],"new-field":1}"#
+        let server = Server { $0 == 1 ? .http(200, body) : .http(200, Self.ok) }
+        let sms = await client(server.url)
+        for repeated in [false, true] {
+            let result = await sms.send(mobiles: [number, "99900000002"], message: "Hello", clientRef: "a")
+            XCTAssertEqual(result.result, "OK")
+            XCTAssertEqual(result.alreadySent, repeated)
+            XCTAssertEqual(result.blockedNumbers, ["99900000002"])
+        }
+        let other = await sms.send(mobile: number, message: "Hello")
+        XCTAssertEqual(other.blockedNumbers, [])
+    }
+
+    func testBlockedNumbersOfAllBatchesAreJoined() async {
+        let server = Server {
+            .http(200, #"{"result":"OK","msg-id":"m","numbers":1,"blocked-numbers":["9990000000\#($0)"]}"#)
+        }
+        let sms = await client(server.url)
+        let numbers = (1...201).map { String(format: "999%08d", $0) }
+        let result = await sms.send(mobiles: numbers, message: "Hello")
+        XCTAssertEqual(result.blockedNumbers, ["99900000001", "99900000002"])
+        let bulk = await sms.sendBulk(mobiles: numbers, message: "Hello")
+        XCTAssertEqual(bulk.blockedNumbers, ["99900000003", "99900000004"])
+    }
+
     // Country code 999 is unassigned, so this can never be a real number.
     private let number = "99900000001"
     private static let ok = #"{"result":"OK","msg-id":"abc","numbers":1,"points-charged":1,"balance-after":9}"#
