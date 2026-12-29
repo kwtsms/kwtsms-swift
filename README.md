@@ -251,8 +251,6 @@ if result.result == "ERROR" {
 }
 ```
 
-A send to numbers that do not accept SMS from kwtSMS returns code `ERR038`. When only some are blocked the result is `OK` and `result.blockedNumbers` lists them (empty when none).
-
 All 34 kwtSMS error codes are mapped. Access the full table via `apiErrors`:
 
 ```swift
