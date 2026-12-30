@@ -227,7 +227,7 @@ public func normalizePhone(_ phone: String) -> String {
         startIndex = result.index(after: startIndex)
     }
     if startIndex == result.endIndex {
-        return result.isEmpty ? "" : "0"
+        return ""
     }
     result = String(result[startIndex...])
 
@@ -245,6 +245,14 @@ public func normalizePhone(_ phone: String) -> String {
     }
 
     return result
+}
+
+/// A decimal digit that is not ASCII, Arabic-Indic or Persian.
+private func isUnsupportedDigit(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value {
+    case 0x30...0x39, 0x0660...0x0669, 0x06F0...0x06F9: return false
+    default: return scalar.properties.generalCategory == .decimalNumber
+    }
 }
 
 /// Structured result for a single phone number that failed local validation.
@@ -282,6 +290,11 @@ public func validatePhoneInput(_ phone: String) -> (valid: Bool, error: String?,
 
     if trimmed.contains("@") {
         return (false, "'\(trimmed)' is an email address, not a phone number", "")
+    }
+
+    // Dropping a digit of another script would change the number, so refuse it
+    if trimmed.unicodeScalars.contains(where: isUnsupportedDigit) {
+        return (false, "'\(trimmed)' contains digits that are not supported. Use 0-9 or Arabic digits", "")
     }
 
     let normalized = normalizePhone(trimmed)
