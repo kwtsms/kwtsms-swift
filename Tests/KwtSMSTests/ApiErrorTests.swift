@@ -25,11 +25,11 @@ final class ApiErrorTests: XCTestCase {
 
     func testEnrichesAllKnownCodes() {
         let knownCodes = [
-            "ERR001", "ERR002", "ERR003", "ERR004", "ERR005", "ERR006", "ERR007",
+            "ERR001", "ERR002", "ERR003", "ERR004", "ERR006", "ERR007",
             "ERR008", "ERR009", "ERR010", "ERR011", "ERR012", "ERR013",
             "ERR019", "ERR020", "ERR021", "ERR022", "ERR023", "ERR024",
             "ERR025", "ERR026", "ERR027", "ERR028", "ERR029", "ERR030",
-            "ERR031", "ERR032", "ERR033", "ERR034", "ERR035", "ERR036", "ERR037", "ERR038", "ERR_INVALID_INPUT"
+            "ERR031", "ERR032", "ERR033", "ERR035", "ERR036", "ERR037", "ERR038", "ERR_INVALID_INPUT"
         ]
         for code in knownCodes {
             let response: [String: Any] = ["result": "ERROR", "code": code, "description": "Test"]
@@ -83,10 +83,10 @@ final class ApiErrorTests: XCTestCase {
     // MARK: - apiErrors constant
 
     func testApiErrorsHas34Entries() {
-        // ERR034-ERR036 added. ERR001-ERR013 (13), ERR019-ERR036 (18), ERR_INVALID_INPUT (1) = 32
-        // ERR037 added, 32 -> 33
-        // ERR038 added, 33 -> 34
-        XCTAssertEqual(apiErrors.count, 34)
+        // ERR005 and ERR034 are not in the API: ERR001-ERR013 (12), ERR019-ERR036 (17), ERR_INVALID_INPUT (1) = 30
+        // ERR037 added, 30 -> 31
+        // ERR038 added, 31 -> 32
+        XCTAssertEqual(apiErrors.count, 32)
         XCTAssertEqual(apiErrors["ERR038"], "The number does not accept SMS from kwtSMS. Nothing was charged. Do not send to this number again.")
     }
 
