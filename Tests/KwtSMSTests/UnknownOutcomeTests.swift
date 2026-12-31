@@ -207,7 +207,7 @@ final class UnknownOutcomeTests: XCTestCase {
             }
         }
         let sms = await client(server.url)
-        let numbers = (1...450).map { String(format: "999%08d", $0) }
+        let numbers = (1...1050).map { String(format: "999%08d", $0) }
         let result = await sms.send(mobiles: numbers, message: "Hello")
         XCTAssertEqual(result.result, "PARTIAL")
         XCTAssertEqual(result.errors.map { $0.batch }, [2, 3])
