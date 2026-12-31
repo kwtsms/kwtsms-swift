@@ -233,7 +233,8 @@ public func normalizePhone(_ phone: String) -> String {
 
     // Strip domestic trunk prefix (leading 0 after country code)
     // e.g. 9660559... -> 966559..., 97105x -> 9715x, 20010x -> 2010x
-    if let cc = findCountryCode(result) {
+    // A local number of 9 digits or less can start like a foreign code: it keeps its 0
+    if result.count > 9, let cc = findCountryCode(result) {
         let local = String(result.dropFirst(cc.count))
         if local.hasPrefix("0") {
             var stripped = local

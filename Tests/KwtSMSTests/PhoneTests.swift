@@ -74,6 +74,11 @@ final class PhoneTests: XCTestCase {
 
     // MARK: - Domestic trunk prefix stripping
 
+    func testShortLocalNumberKeepsItsZero() {
+        XCTAssertEqual(normalizePhone("98000000"), "98000000")
+        XCTAssertEqual(normalizePhone("55012345"), "55012345")
+    }
+
     func testSaudiTrunkPrefix() {
         // 9660559123456 -> 966559123456 (strip the 0 after 966)
         XCTAssertEqual(normalizePhone("9660559123456"), "966559123456")
