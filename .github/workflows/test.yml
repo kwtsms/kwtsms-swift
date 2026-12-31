@@ -24,5 +24,5 @@ jobs:
         # phone tests read the test number from this secret and skip when unset.
         env:
           KWTSMS_TEST_NUMBER: ${{ secrets.KWTSMS_TEST_NUMBER }}
-        # UserAgentTests added (offline).
-        run: swift test --filter "PhoneTests|MessageTests|ApiErrorTests|UserAgentTests" -v
+        # All tests that need no account.
+        run: swift test --skip IntegrationTests -v

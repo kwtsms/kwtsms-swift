@@ -22,13 +22,13 @@ Zero dependencies. Async/await. Thread-safe. Works on iOS, macOS, tvOS, watchOS,
 1. Open your project in Xcode.
 2. File > Add Package Dependencies.
 3. Enter: `https://github.com/kwtsms/kwtsms-swift.git`
-4. Select version `0.6.0` or later.
+4. Select version `0.7.0` or later.
 
 ### Swift Package Manager (Package.swift)
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.6.0")
+    .package(url: "https://github.com/kwtsms/kwtsms-swift.git", from: "0.7.0")
 ]
 ```
 
@@ -235,7 +235,7 @@ personal or customer data. Pass your own product token as `appName` to put it in
 ```swift
 let sms = KwtSMS(username: "swift_username", password: "swift_password", senderId: "MY-SENDER",
                  appName: "my-shop/2.1.0")
-// User-Agent: my-shop/2.1.0 kwtsms-swift/0.6.0
+// User-Agent: my-shop/2.1.0 kwtsms-swift/0.7.0
 ```
 
 ## Error Handling
@@ -415,8 +415,8 @@ Swift packages are published via git tags on GitHub.
    ```
 3. Tag a release:
    ```bash
-   git tag 0.6.0
-   git push origin 0.6.0
+   git tag 0.7.0
+   git push origin 0.7.0
    ```
 4. Users add in Xcode: File > Add Package Dependencies > enter `https://github.com/kwtsms/kwtsms-swift.git`.
 
