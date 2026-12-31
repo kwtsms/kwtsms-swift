@@ -245,7 +245,7 @@ final class UnknownOutcomeTests: XCTestCase {
 
     func testBlockedNumbersOfAllBatchesAreJoined() async {
         let server = Server {
-            .http(200, #"{"result":"OK","msg-id":"m","numbers":1,"blocked-numbers":["9990000000\#($0)"]}"#)
+            .http(500, #"{"result":"OK","msg-id":"m","numbers":1,"blocked-numbers":["9990000000\#($0)"]}"#)
         }
         let sms = await client(server.url)
         let numbers = (1...201).map { String(format: "999%08d", $0) }
@@ -447,10 +447,10 @@ final class UnknownOutcomeTests: XCTestCase {
         (0..<count).map { String(99_900_000_001 + $0) }
     }
 
-    func testClientRefWithOver200NumbersSendsNothing() async {
+    func testClientRefWithOver500NumbersSendsNothing() async {
         let server = Server { _ in .http(200, Self.ok) }
         let sms = await client(server.url)
-        let result = await sms.send(mobiles: numbers(201), message: "Hello", clientRef: "r1")
+        let result = await sms.send(mobiles: numbers(501), message: "Hello", clientRef: "r1")
         XCTAssertEqual(result.code, "ERR_INVALID_INPUT")
         XCTAssertEqual(server.requests, 0)
     }
@@ -458,7 +458,7 @@ final class UnknownOutcomeTests: XCTestCase {
     func testClientRefCountsNumbersAfterDuplicatesAreRemoved() async {
         let server = Server { _ in .http(200, Self.ok) }
         let sms = await client(server.url)
-        let result = await sms.send(mobiles: numbers(200) + numbers(5), message: "Hello", clientRef: "r1")
+        let result = await sms.send(mobiles: numbers(500) + numbers(5), message: "Hello", clientRef: "r1")
         XCTAssertEqual(result.result, "OK")
         XCTAssertEqual(server.requests, 1)
     }
@@ -469,7 +469,7 @@ final class UnknownOutcomeTests: XCTestCase {
                 firstIsApiError && n == 1 ? .http(200, #"{"result":"ERROR","code":"ERR010"}"#) : .close
             }
             let sms = await client(server.url)
-            let bulk = await sms.sendBulk(mobiles: numbers(250), message: "Hello")
+            let bulk = await sms.sendBulk(mobiles: numbers(550), message: "Hello")
             XCTAssertEqual(bulk.result, "ERROR")
             XCTAssertEqual(bulk.code, "UNKNOWN_OUTCOME")
             XCTAssertEqual(bulk.action, unknownOutcomeAction)
@@ -477,13 +477,13 @@ final class UnknownOutcomeTests: XCTestCase {
         }
         let server = Server { _ in .close }
         let sms = await client(server.url)
-        assertUnknown(await sms.send(mobiles: numbers(250), message: "Hello"))
+        assertUnknown(await sms.send(mobiles: numbers(550), message: "Hello"))
     }
 
     func testBulkListsTheLostBatchAndContinues() async {
         let server = Server { $0 == 2 ? .close : .http(200, Self.ok) }
         let sms = await client(server.url)
-        let result = await sms.sendBulk(mobiles: numbers(450), message: "Hello")
+        let result = await sms.sendBulk(mobiles: numbers(1050), message: "Hello")
         XCTAssertEqual(result.result, "PARTIAL")
         XCTAssertEqual(result.errors.map { $0.batch }, [2])
         XCTAssertEqual(result.errors.first?.code, "UNKNOWN_OUTCOME")

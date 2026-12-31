@@ -9,7 +9,7 @@ public struct VerifyResult: Sendable {
     public let error: String?
 }
 
-/// Result from a single-batch `send()` call (up to 200 numbers).
+/// Result from a single-batch `send()` call (up to 500 numbers).
 public struct SendResult: Sendable {
     public let result: String
     public let msgId: String?
@@ -25,13 +25,13 @@ public struct SendResult: Sendable {
     public internal(set) var alreadySent: Bool = false
     /// Set together with `alreadySent`.
     public internal(set) var note: String? = nil
-    /// Failed batches of a send to more than 200 numbers (batch 1 is the first 200); empty otherwise.
+    /// Failed batches of a send to more than 500 numbers (batch 1 is the first 500); empty otherwise.
     public internal(set) var errors: [BatchError] = []
     /// Numbers that got no SMS and cost nothing because their owner blocked them; empty when none.
     public internal(set) var blockedNumbers: [String] = []
 }
 
-/// Result from a bulk `send()` call (>200 numbers, auto-batched).
+/// Result from a bulk `send()` call (>500 numbers, auto-batched).
 public struct BulkSendResult: Sendable {
     public let result: String  // "OK", "PARTIAL", or "ERROR"
     public let bulk: Bool
@@ -324,7 +324,7 @@ public actor KwtSMS {
     ///
     /// Validates and normalizes all phone numbers locally before calling the API.
     /// Automatically cleans the message text (strips emojis, HTML, control chars).
-    /// For >200 numbers, auto-batches with 0.5s delay between batches.
+    /// For >500 numbers, auto-batches with 0.5s delay between batches.
     ///
     /// - Parameters:
     ///   - mobile: A single phone number or comma-separated list.
@@ -347,7 +347,7 @@ public actor KwtSMS {
         return await sendToPhones(mobiles, message: message, sender: sender)
     }
 
-    /// Send an SMS to an array of phone numbers, returning a BulkSendResult when >200.
+    /// Send an SMS to an array of phone numbers, returning a BulkSendResult when >500.
     ///
     /// - Parameters:
     ///   - mobiles: Array of phone number strings.
@@ -366,7 +366,7 @@ public actor KwtSMS {
     ///   - mobile: A single phone number or comma-separated list.
     ///   - message: The SMS message text.
     ///   - sender: Optional sender ID override.
-    ///   - clientRef: Your reference, max 128 characters. With more than 200 numbers the call returns
+    ///   - clientRef: Your reference, max 128 characters. With more than 500 numbers the call returns
     ///     `ERR_INVALID_INPUT` and sends nothing. A repeat after an
     ///     OK or `UNKNOWN_OUTCOME` result returns that result and sends nothing. Kept in this instance only,
     ///     last 1000 references, never sent to the API. Nil means no reference.
@@ -614,17 +614,17 @@ public actor KwtSMS {
             )
         }
 
-        if clientRef != nil && validNumbers.count > 200 {
+        if clientRef != nil && validNumbers.count > 500 {
             return SendResult(
                 result: "ERROR", msgId: nil, numbers: nil, pointsCharged: nil,
                 balanceAfter: nil, unixTimestamp: nil, code: "ERR_INVALID_INPUT",
-                description: "clientRef can be used with at most 200 numbers per call. Nothing was sent.",
+                description: "clientRef can be used with at most 500 numbers per call. Nothing was sent.",
                 action: apiErrors["ERR_INVALID_INPUT"], invalid: invalid
             )
         }
 
-        // If >200 numbers, delegate to bulk send and return a summary as SendResult
-        if validNumbers.count > 200 {
+        // If >500 numbers, delegate to bulk send and return a summary as SendResult
+        if validNumbers.count > 500 {
             let bulk = await sendBulkInternal(phones, message: message, sender: sender)
             return SendResult(
                 result: bulk.result, msgId: bulk.msgIds.first, numbers: bulk.numbers,
@@ -803,8 +803,8 @@ public actor KwtSMS {
             )
         }
 
-        // Split into batches of 200
-        let batchSize = 200
+        // Split into batches of 500
+        let batchSize = 500
         var batches: [[String]] = []
         var start = 0
         while start < validNumbers.count {

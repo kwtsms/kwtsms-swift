@@ -9,7 +9,7 @@ let numbers: [String] = [
     // add more numbers here
 ]
 
-// sendBulk() auto-batches >200 numbers
+// sendBulk() auto-batches >500 numbers
 let result = await sms.sendBulk(mobiles: numbers, message: "Campaign announcement from MyApp")
 
 print("Result: \(result.result)")     // "OK", "PARTIAL", or "ERROR"
