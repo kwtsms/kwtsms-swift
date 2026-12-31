@@ -245,10 +245,10 @@ final class UnknownOutcomeTests: XCTestCase {
 
     func testBlockedNumbersOfAllBatchesAreJoined() async {
         let server = Server {
-            .http(500, #"{"result":"OK","msg-id":"m","numbers":1,"blocked-numbers":["9990000000\#($0)"]}"#)
+            .http(200, #"{"result":"OK","msg-id":"m","numbers":1,"blocked-numbers":["9990000000\#($0)"]}"#)
         }
         let sms = await client(server.url)
-        let numbers = (1...201).map { String(format: "999%08d", $0) }
+        let numbers = (1...501).map { String(format: "999%08d", $0) }
         let result = await sms.send(mobiles: numbers, message: "Hello")
         XCTAssertEqual(result.blockedNumbers, ["99900000001", "99900000002"])
         let bulk = await sms.sendBulk(mobiles: numbers, message: "Hello")
