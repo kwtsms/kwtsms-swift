@@ -236,7 +236,8 @@ public func normalizePhone(_ phone: String) -> String {
     // A local number of 9 digits or less can start like a foreign code: it keeps its 0
     if result.count > 9, let cc = findCountryCode(result) {
         let local = String(result.dropFirst(cc.count))
-        if local.hasPrefix("0") {
+        // Some countries keep the 0 (Ivory Coast): a number that is valid with it stays as it is
+        if local.hasPrefix("0"), !validatePhoneFormat(result).valid {
             var stripped = local
             while stripped.hasPrefix("0") {
                 stripped = String(stripped.dropFirst())

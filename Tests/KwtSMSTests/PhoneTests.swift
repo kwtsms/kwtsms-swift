@@ -82,6 +82,8 @@ final class PhoneTests: XCTestCase {
     func testSaudiTrunkPrefix() {
         // 9660559123456 -> 966559123456 (strip the 0 after 966)
         XCTAssertEqual(normalizePhone("9660559123456"), "966559123456")
+        // Ivory Coast keeps its 0
+        XCTAssertEqual(normalizePhone("2250712345678"), "2250712345678")
     }
 
     func testSaudiTrunkPrefixWithPlus() {
