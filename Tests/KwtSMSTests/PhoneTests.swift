@@ -82,6 +82,8 @@ final class PhoneTests: XCTestCase {
     func testSaudiTrunkPrefix() {
         // 9660559123456 -> 966559123456 (strip the 0 after 966)
         XCTAssertEqual(normalizePhone("9660559123456"), "966559123456")
+        // Ivory Coast keeps its 0
+        XCTAssertEqual(normalizePhone("2250712345678"), "2250712345678")
     }
 
     func testSaudiTrunkPrefixWithPlus() {
@@ -333,5 +335,18 @@ final class PhoneTests: XCTestCase {
     func testDeduplicateEmpty() {
         let result = deduplicatePhones([])
         XCTAssertEqual(result, [])
+    }
+
+    func testKuwaitNumberWithoutCountryCode() {
+        for raw in ["98000000", "98100000", "66000000", "41000000", "9800 0000", "098000000"] {
+            let result = validatePhoneInput(raw)
+            XCTAssertFalse(result.valid)
+            XCTAssertTrue(result.error?.contains("add 965 in front") ?? false, raw)
+        }
+        for raw in ["+98000000", "0098000000", "22110000", "980000000", "\u{0660}\u{0660}98000000"] {
+            let result = validatePhoneInput(raw)
+            XCTAssertFalse(result.valid)
+            XCTAssertFalse(result.error?.contains("965") ?? true, raw)
+        }
     }
 }

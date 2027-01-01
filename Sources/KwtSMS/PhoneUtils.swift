@@ -236,7 +236,8 @@ public func normalizePhone(_ phone: String) -> String {
     // A local number of 9 digits or less can start like a foreign code: it keeps its 0
     if result.count > 9, let cc = findCountryCode(result) {
         let local = String(result.dropFirst(cc.count))
-        if local.hasPrefix("0") {
+        // Some countries keep the 0 (Ivory Coast): a number that is valid with it stays as it is
+        if local.hasPrefix("0"), !validatePhoneFormat(result).valid {
             var stripped = local
             while stripped.hasPrefix("0") {
                 stripped = String(stripped.dropFirst())
@@ -319,6 +320,11 @@ public func validatePhoneInput(_ phone: String) -> (valid: Bool, error: String?,
     // Validate against country-specific format rules (length + mobile prefix)
     let formatCheck = validatePhoneFormat(normalized)
     if !formatCheck.valid {
+        // A Kuwait number typed without 965 looks like the start of another country's number
+        if normalized.count == 8, let first = normalized.first, "4569".contains(first), !trimmed.contains("+"),
+           !["00", "\u{0660}\u{0660}", "\u{06F0}\u{06F0}"].contains(where: { trimmed.hasPrefix($0) }) {
+            return (false, "'\(trimmed)' has no country code or is not complete. For a Kuwait number add 965 in front, for example 965XXXXXXXX", normalized)
+        }
         return (false, formatCheck.error, normalized)
     }
 
