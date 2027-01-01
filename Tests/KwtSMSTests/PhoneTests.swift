@@ -336,4 +336,17 @@ final class PhoneTests: XCTestCase {
         let result = deduplicatePhones([])
         XCTAssertEqual(result, [])
     }
+
+    func testKuwaitNumberWithoutCountryCode() {
+        for raw in ["98000000", "98100000", "66000000", "41000000", "9800 0000", "098000000"] {
+            let result = validatePhoneInput(raw)
+            XCTAssertFalse(result.valid)
+            XCTAssertTrue(result.error?.contains("add 965 in front") ?? false, raw)
+        }
+        for raw in ["+98000000", "0098000000", "22110000", "980000000", "\u{0660}\u{0660}98000000"] {
+            let result = validatePhoneInput(raw)
+            XCTAssertFalse(result.valid)
+            XCTAssertFalse(result.error?.contains("965") ?? true, raw)
+        }
+    }
 }
